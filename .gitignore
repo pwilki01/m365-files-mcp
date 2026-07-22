@@ -1,5 +1,30 @@
+# Dependencies & build
 node_modules/
 dist/
+
+# Secrets & local auth (never commit)
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+token-cache.json
+**/token-cache.json
+
+# Logs & OS
 *.log
+npm-debug.log*
 .DS_Store
+Thumbs.db
+
+# IDE / local
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# Test / coverage
+coverage/
+.nyc_output/

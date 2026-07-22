@@ -1,42 +1,85 @@
 # m365-files-mcp
 
-MCP for **Word / Excel / PowerPoint / PDF / VBA** + **Microsoft Graph** (OneDrive/SharePoint).
+MCP server for **Word / Excel / PowerPoint / PDF / VBA** and **Microsoft Graph** (OneDrive / SharePoint).
 
-Skill: `~/.cursor/skills/m365-files/` · Config: `~/.cursor/mcp.json`
+## Features
 
-**Current: v3.0 (Phase 3)**
+- Read and write Office documents locally (docx, xlsx, pptx, pdf)
+- Extract and analyze VBA macros
+- Microsoft Graph: search, list folders, read/upload files, Excel workbook ranges
+- Auth: delegated device-code login (default) or app-only client credentials
 
-## This machine (already wired)
+## Requirements
 
-| Setting | Value |
-|---------|--------|
-| Entra app | `m365-files-mcp` |
-| Client ID | `38d48da6-b71b-4b40-b83b-cbfa770d6e02` |
-| Tenant | `b1c4d121-da81-4bbf-bd3d-2e3e7cac9716` (Aon Intelligence) |
-| Auth mode | **delegated** (device code) |
+- Node.js 18+
+- An Entra ID (Azure AD) app registration with Microsoft Graph permissions
 
-**Reload MCP:** Cursor → Settings → MCP → refresh/restart `m365-files` (or restart Cursor).
+## Setup
 
-**Login once:**
+### 1. Entra app registration
 
-```bash
-cd ~/Projects/m365-files-mcp && npm run login
+1. In [Azure Portal](https://portal.azure.com) → **Microsoft Entra ID** → **App registrations** → **New registration**
+2. Name it (e.g. `m365-files-mcp`)
+3. Supported account types: single tenant or multitenant, as needed
+4. Redirect URI: leave blank for device-code flow (public client)
+5. Under **Authentication**, enable **Allow public client flows**
+6. Under **API permissions**, add delegated Microsoft Graph permissions, for example:
+   - `User.Read`
+   - `Files.Read` / `Files.Read.All`
+   - `Files.ReadWrite` / `Files.ReadWrite.All`
+   - `Sites.Read.All`
+7. Grant admin consent if your tenant requires it
+8. Copy the **Application (client) ID**
+
+For app-only auth, create a client secret and grant **application** permissions instead; set `M365_AUTH_MODE=app-only` and `M365_TENANT_ID` to your directory GUID.
+
+### 2. Configure Cursor MCP
+
+Add to `~/.cursor/mcp.json` (do not commit this file):
+
+```json
+{
+  "mcpServers": {
+    "m365-files": {
+      "command": "node",
+      "args": ["/absolute/path/to/m365-files-mcp/dist/src/index.js"],
+      "env": {
+        "M365_CLIENT_ID": "your-application-client-id",
+        "M365_TENANT_ID": "common"
+      }
+    }
+  }
+}
 ```
 
-Or in Agent chat after MCP reload: call `graph_login` and complete the device code in the browser.
+Optional env vars:
 
-App-only is **not** enabled (needs client secret + admin consent for application permissions). Stay on delegated unless your admin provides a secret.
+| Variable | Purpose |
+|----------|---------|
+| `M365_CLIENT_SECRET` | App-only client secret |
+| `M365_AUTH_MODE` | `delegated` (default) or `app-only` |
+| `M365_FILES_CONFIG_DIR` | Where token cache is stored (default: `~/.config/m365-files-mcp`) |
 
-## Tools
+Tokens are cached under `~/.config/m365-files-mcp/` (outside this repo).
 
-Phase 1–2 plus Phase 3:
+### 3. Build and login
 
-- `office_read_pptx` / `office_create_pptx`
-- `office_add_chart` (chart intent → `_charts` sheet)
-- `graph_upload`
+```bash
+npm install
+npm run build
+npm run login
+```
+
+Or call `graph_login` from the MCP client and complete the device-code prompt in the browser.
 
 ## Develop
 
 ```bash
-npm install && npm run fixtures && npm test && npm run login
+npm install
+npm run fixtures
+npm test
 ```
+
+## License
+
+MIT
