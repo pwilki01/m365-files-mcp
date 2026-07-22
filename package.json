@@ -1,0 +1,51 @@
+{
+  "name": "m365-files-mcp",
+  "version": "3.0.0",
+  "description": "MCP server for Word, Excel, PowerPoint, PDF, VBA, and Microsoft Graph",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/src/index.js",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:smoke": "vitest run tests/smoke",
+    "test:watch": "vitest",
+    "smoke": "vitest run tests/smoke && tsc && node dist/scripts/smoke.js",
+    "fixtures": "node --experimental-strip-types scripts/generate-fixtures.ts",
+    "login": "tsx scripts/login.ts"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "m365",
+    "docx",
+    "xlsx",
+    "microsoft-graph"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@azure/msal-node": "^5.4.1",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "cfb": "^1.2.2",
+    "docx": "^9.7.1",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
+    "mammoth": "^1.12.0",
+    "pptxgenjs": "^4.0.1",
+    "unpdf": "^1.6.2",
+    "vba-extractor": "^0.1.1-alpha.8",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/jszip": "^3.4.0",
+    "@types/node": "^26.1.1",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}
