@@ -62,6 +62,12 @@ Optional env vars:
 
 Tokens are cached under `~/.config/m365-files-mcp/` (outside this repo).
 
+### Write confirmation
+
+Any tool that **creates, edits, uploads, or deletes** requires `confirm: true` after you explicitly approve. Without it, the tool returns an error and the agent must ask you first.
+
+Applies to: local `office_create_*` / `office_write_*` / `office_fill_*` / `office_add_chart`, `graph_upload`, `graph_excel_update_range`, `graph_excel_create_session` when `persistChanges=true`, and `microsoft_graph` / `microsoft_graph_batch` for POST/PUT/PATCH/DELETE.
+
 ### 3. Build and login
 
 ```bash
