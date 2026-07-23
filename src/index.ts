@@ -36,6 +36,11 @@ import { addChartToWorkbook } from "./write/xlsx-chart.js";
 import { createPptx } from "./write/pptx-create.js";
 import { uploadDriveFile } from "./graph/upload.js";
 import { readPptxText } from "./parse/pptx.js";
+import {
+  confirmSchema,
+  isMutatingHttpMethod,
+  requireUserConfirm,
+} from "./util/confirm.js";
 import { jsonResult } from "./util/limits.js";
 
 function text(data: unknown) {
@@ -518,7 +523,7 @@ server.registerTool(
   {
     title: "Graph API passthrough",
     description:
-      "Call any Microsoft Graph endpoint (GET/POST/PUT/PATCH/DELETE). Escape hatch when a dedicated tool is missing. Requires graph_login. Read-focused; avoid writes unless the user asks.",
+      "Call any Microsoft Graph endpoint (GET/POST/PUT/PATCH/DELETE). Escape hatch when a dedicated tool is missing. Requires graph_login. GET is allowed freely; POST/PUT/PATCH/DELETE require user confirmation (confirm=true).",
     inputSchema: {
       method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).optional(),
       path: z
@@ -526,10 +531,17 @@ server.registerTool(
         .describe("Relative path e.g. /me/drive/root/children or absolute Graph URL"),
       body: z.unknown().optional(),
       apiVersion: z.enum(["v1.0", "beta"]).optional(),
+      confirm: confirmSchema,
     },
   },
-  async ({ method, path, body, apiVersion }) => {
+  async ({ method, path, body, apiVersion, confirm }) => {
     try {
+      if (isMutatingHttpMethod(method)) {
+        requireUserConfirm(
+          confirm,
+          `Graph ${method ?? "POST"} ${path}`,
+        );
+      }
       return text(await graphRequest({ method, path, body, apiVersion }));
     } catch (e) {
       return err(e);
@@ -542,7 +554,7 @@ server.registerTool(
   {
     title: "Graph $batch",
     description:
-      "Execute up to 20 Graph requests in one $batch call. Requires graph_login.",
+      "Execute up to 20 Graph requests in one $batch call. Requires graph_login. If any request is POST/PUT/PATCH/DELETE, confirm=true is required after user approval.",
     inputSchema: {
       requests: z
         .array(
@@ -556,10 +568,18 @@ server.registerTool(
         .min(1)
         .max(20),
       apiVersion: z.enum(["v1.0", "beta"]).optional(),
+      confirm: confirmSchema,
     },
   },
-  async ({ requests, apiVersion }) => {
+  async ({ requests, apiVersion, confirm }) => {
     try {
+      const mutating = requests.filter((r) => isMutatingHttpMethod(r.method));
+      if (mutating.length > 0) {
+        requireUserConfirm(
+          confirm,
+          `Graph $batch with ${mutating.length} write/edit/delete request(s)`,
+        );
+      }
       return text(await graphBatch(requests, apiVersion ?? "v1.0"));
     } catch (e) {
       return err(e);
@@ -574,16 +594,23 @@ server.registerTool(
   {
     title: "Excel workbook createSession",
     description:
-      "Open a Microsoft Graph Excel workbook session for a drive item. Use persistChanges=true to commit edits. Requires graph_login.",
+      "Open a Microsoft Graph Excel workbook session for a drive item. Use persistChanges=true to commit edits (requires confirm=true after user approval). Requires graph_login.",
     inputSchema: {
       path: z.string().optional().describe("OneDrive path to .xlsx"),
       driveId: z.string().optional(),
       itemId: z.string().optional(),
       persistChanges: z.boolean().optional().describe("Default false (read scratch)"),
+      confirm: confirmSchema,
     },
   },
-  async ({ path, driveId, itemId, persistChanges }) => {
+  async ({ path, driveId, itemId, persistChanges, confirm }) => {
     try {
+      if (persistChanges) {
+        requireUserConfirm(
+          confirm,
+          "opening an Excel session with persistChanges=true (edits will be saved)",
+        );
+      }
       return text(await createWorkbookSession({ path, driveId, itemId, persistChanges }));
     } catch (e) {
       return err(e);
@@ -664,7 +691,7 @@ server.registerTool(
   {
     title: "Update cloud Excel range",
     description:
-      "Write values to a worksheet range via Graph workbook API. Use a session with persistChanges=true to save.",
+      "Write values to a worksheet range via Graph workbook API. Requires confirm=true after user approval. Use a session with persistChanges=true to save.",
     inputSchema: {
       sheet: z.string(),
       address: z.string().describe("Top-left or full A1 address matching values shape"),
@@ -673,10 +700,15 @@ server.registerTool(
       driveId: z.string().optional(),
       itemId: z.string().optional(),
       sessionId: z.string().optional(),
+      confirm: confirmSchema,
     },
   },
-  async (args) => {
+  async ({ confirm, ...args }) => {
     try {
+      requireUserConfirm(
+        confirm,
+        `updating Excel range ${args.sheet}!${args.address}`,
+      );
       return text(await updateWorkbookRange(args));
     } catch (e) {
       return err(e);
@@ -747,7 +779,7 @@ server.registerTool(
   {
     title: "Create formatted Word doc",
     description:
-      "Create a local .docx from structured blocks (title, subtitle, heading, paragraph, bullets).",
+      "Create a local .docx from structured blocks (title, subtitle, heading, paragraph, bullets). Requires confirm=true after user approval.",
     inputSchema: {
       path: z.string().describe("Output .docx path"),
       title: z.string().optional(),
@@ -760,10 +792,12 @@ server.registerTool(
           z.object({ type: z.literal("bullets"), items: z.array(z.string()) }),
         ]),
       ),
+      confirm: confirmSchema,
     },
   },
-  async ({ path, title, blocks }) => {
+  async ({ path, title, blocks, confirm }) => {
     try {
+      requireUserConfirm(confirm, `creating Word file at ${path}`);
       return text(await createFormattedDocx({ path, title, blocks }));
     } catch (e) {
       return err(e);
@@ -776,15 +810,17 @@ server.registerTool(
   {
     title: "Fill Word template placeholders",
     description:
-      "Replace {{placeholders}} in a .docx template and write a new file.",
+      "Replace {{placeholders}} in a .docx template and write a new file. Requires confirm=true after user approval.",
     inputSchema: {
       templatePath: z.string(),
       outputPath: z.string(),
       data: z.record(z.string(), z.string()),
+      confirm: confirmSchema,
     },
   },
-  async (args) => {
+  async ({ confirm, ...args }) => {
     try {
+      requireUserConfirm(confirm, `writing filled template to ${args.outputPath}`);
       return text(await fillDocxTemplate(args));
     } catch (e) {
       return err(e);
@@ -796,16 +832,19 @@ server.registerTool(
   "office_create_xlsx",
   {
     title: "Create Excel workbook",
-    description: "Create a local .xlsx with optional headers and rows.",
+    description:
+      "Create a local .xlsx with optional headers and rows. Requires confirm=true after user approval.",
     inputSchema: {
       path: z.string(),
       sheet: z.string().optional(),
       headers: z.array(z.string()).optional(),
       rows: z.array(z.array(z.unknown())).optional(),
+      confirm: confirmSchema,
     },
   },
-  async (args) => {
+  async ({ confirm, ...args }) => {
     try {
+      requireUserConfirm(confirm, `creating Excel file at ${args.path}`);
       return text(await createWorkbook(args));
     } catch (e) {
       return err(e);
@@ -818,17 +857,19 @@ server.registerTool(
   {
     title: "Write Excel cells",
     description:
-      "Write a values grid into a local .xlsx starting at startCell (default A1).",
+      "Write a values grid into a local .xlsx starting at startCell (default A1). Requires confirm=true after user approval.",
     inputSchema: {
       path: z.string(),
       sheet: z.string().optional(),
       startCell: z.string().optional(),
       values: z.array(z.array(z.unknown())),
       createIfMissing: z.boolean().optional(),
+      confirm: confirmSchema,
     },
   },
-  async (args) => {
+  async ({ confirm, ...args }) => {
     try {
+      requireUserConfirm(confirm, `writing cells in ${args.path}`);
       return text(await writeSheetValues(args));
     } catch (e) {
       return err(e);
@@ -866,7 +907,7 @@ server.registerTool(
   {
     title: "Create PowerPoint",
     description:
-      "Create a local .pptx from slides: title | bullets | content blocks.",
+      "Create a local .pptx from slides: title | bullets | content blocks. Requires confirm=true after user approval.",
     inputSchema: {
       path: z.string(),
       title: z.string().optional(),
@@ -889,10 +930,12 @@ server.registerTool(
           }),
         ]),
       ),
+      confirm: confirmSchema,
     },
   },
-  async (args) => {
+  async ({ confirm, ...args }) => {
     try {
+      requireUserConfirm(confirm, `creating PowerPoint at ${args.path}`);
       return text(await createPptx(args));
     } catch (e) {
       return err(e);
@@ -905,7 +948,7 @@ server.registerTool(
   {
     title: "Add Excel chart intent",
     description:
-      "Record a chart (bar/line/pie) against category/value ranges on a local .xlsx (_charts sheet). Native embed requires Excel UI.",
+      "Record a chart (bar/line/pie) against category/value ranges on a local .xlsx (_charts sheet). Native embed requires Excel UI. Requires confirm=true after user approval.",
     inputSchema: {
       path: z.string(),
       sheet: z.string().optional(),
@@ -914,10 +957,12 @@ server.registerTool(
       categoriesRange: z.string(),
       valuesRange: z.string(),
       anchor: z.string().optional(),
+      confirm: confirmSchema,
     },
   },
-  async (args) => {
+  async ({ confirm, ...args }) => {
     try {
+      requireUserConfirm(confirm, `adding chart metadata to ${args.path}`);
       return text(await addChartToWorkbook(args));
     } catch (e) {
       return err(e);
@@ -930,17 +975,22 @@ server.registerTool(
   {
     title: "Upload file to OneDrive",
     description:
-      "Upload a local file to OneDrive/SharePoint (small files via simple upload). Requires graph_login with write scopes.",
+      "Upload a local file to OneDrive/SharePoint (small files via simple upload). Requires graph_login with write scopes and confirm=true after user approval.",
     inputSchema: {
       localPath: z.string(),
       folderPath: z.string().optional().describe("e.g. Documents"),
       driveId: z.string().optional(),
       parentItemId: z.string().optional(),
       fileName: z.string().optional(),
+      confirm: confirmSchema,
     },
   },
-  async (args) => {
+  async ({ confirm, ...args }) => {
     try {
+      requireUserConfirm(
+        confirm,
+        `uploading ${args.localPath} to OneDrive/SharePoint`,
+      );
       return text(await uploadDriveFile(args));
     } catch (e) {
       return err(e);
