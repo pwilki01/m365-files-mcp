@@ -16,6 +16,19 @@ export const GRAPH_SCOPES = [
   "Sites.Read.All",
 ];
 
+/**
+ * Delegated scopes requested at login and silent refresh.
+ * `M365_EXTRA_SCOPES` appends optional scopes (space or comma separated)
+ * without changing the default file set. Sign in again after changing it.
+ */
+export function getGraphScopes(): string[] {
+  const extras = (process.env.M365_EXTRA_SCOPES ?? "")
+    .split(/[\s,]+/)
+    .map((scope) => scope.trim())
+    .filter((scope) => scope.length > 0 && !GRAPH_SCOPES.includes(scope));
+  return [...GRAPH_SCOPES, ...new Set(extras)];
+}
+
 /** App-only default scopes (must be granted as Application permissions). */
 export const GRAPH_APP_SCOPES = ["https://graph.microsoft.com/.default"];
 

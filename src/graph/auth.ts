@@ -7,7 +7,7 @@ import {
   type ICachePlugin,
   type TokenCacheContext,
 } from "@azure/msal-node";
-import { getConfig, GRAPH_APP_SCOPES, GRAPH_SCOPES } from "../config.js";
+import { getConfig, getGraphScopes, GRAPH_APP_SCOPES } from "../config.js";
 
 class FileCachePlugin implements ICachePlugin {
   constructor(private readonly cachePath: string) {}
@@ -172,7 +172,7 @@ export async function loginDeviceCode(): Promise<{
   let prompt: DeviceCodePrompt | null = null;
 
   const deviceCodeRequest: DeviceCodeRequest = {
-    scopes: GRAPH_SCOPES,
+    scopes: getGraphScopes(),
     deviceCodeCallback: (response) => {
       prompt = {
         userCode: response.userCode,
@@ -261,7 +261,7 @@ export async function getAccessToken(): Promise<string> {
   }
   const result = await app.acquireTokenSilent({
     account: accounts[0],
-    scopes: GRAPH_SCOPES,
+    scopes: getGraphScopes(),
   });
   if (!result?.accessToken) {
     throw new Error("Failed to acquire Graph access token. Try graph_login again.");
