@@ -62,7 +62,7 @@ Optional env vars:
 | `M365_FILES_CONFIG_DIR` | Where token cache is stored (default: `~/.config/m365-files-mcp`) |
 | `M365_EXTRA_SCOPES` | Extra delegated Graph scopes, space or comma separated (for example `Mail.Read Chat.Read`). Sign in again after changing this. |
 
-Tokens are cached under `~/.config/m365-files-mcp/` (outside this repo). `M365_EXTRA_SCOPES` is opt-in: the default login still requests only the file scopes above.
+Tokens are cached under `~/.config/m365-files-mcp/` (outside this repo). The directory is mode `0700` and `token-cache.json` is mode `0600`. `microsoft_graph` sends the access token only to `https://graph.microsoft.com`. `M365_EXTRA_SCOPES` is opt-in: the default login still requests only the file scopes above.
 
 ### Write confirmation
 

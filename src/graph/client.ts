@@ -1,6 +1,7 @@
-import { getAccessToken } from "./auth.js";
 import { detectKind } from "../parse/detect.js";
 import type { OfficeKind } from "../types.js";
+import { getAccessToken } from "./auth.js";
+import { resolveGraphUrl } from "./url.js";
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
 
@@ -8,8 +9,8 @@ export async function graphFetch(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
+  const url = resolveGraphUrl(path, GRAPH);
   const token = await getAccessToken();
-  const url = path.startsWith("http") ? path : `${GRAPH}${path}`;
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
   if (!headers.has("Accept")) {

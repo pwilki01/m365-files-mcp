@@ -6,7 +6,7 @@ export const DEFAULT_MAX_ROWS = 500;
 export const DEFAULT_MAX_COLS = 50;
 export const DEFAULT_SEARCH_HITS = 50;
 
-/** Delegated scopes — include write for Phase 2 workbook/local Graph writes. */
+/** Delegated scopes for OneDrive, SharePoint, and workbook access. */
 export const GRAPH_SCOPES = [
   "User.Read",
   "Files.Read",
