@@ -5,6 +5,7 @@ import {
   TextRun,
   HeadingLevel,
 } from "docx";
+import JSZip from "jszip";
 import { writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -60,6 +61,10 @@ export async function createFormattedDocx(options: {
           );
         }
         break;
+      default: {
+        const unexpected: never = block;
+        throw new Error(`Unsupported content block: ${JSON.stringify(unexpected)}`);
+      }
     }
   }
 
@@ -79,7 +84,6 @@ export async function fillDocxTemplate(options: {
   outputPath: string;
   data: Record<string, string>;
 }): Promise<{ path: string; replacements: number }> {
-  const JSZip = (await import("jszip")).default;
   const raw = await readFile(resolve(options.templatePath));
   const zip = await JSZip.loadAsync(raw);
   const docXml = zip.file("word/document.xml");

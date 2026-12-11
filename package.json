@@ -3,7 +3,7 @@
   "version": "3.0.0",
   "description": "MCP server for Word, Excel, PowerPoint, PDF, VBA, and Microsoft Graph",
   "type": "module",
-  "main": "dist/index.js",
+  "main": "dist/src/index.js",
   "scripts": {
     "build": "tsc",
     "start": "node dist/src/index.js",

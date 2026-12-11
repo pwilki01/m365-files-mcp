@@ -1,4 +1,5 @@
 import { getAccessToken } from "./auth.js";
+import { graphBatchRequestUrl, resolveGraphUrl } from "./url.js";
 
 const GRAPH_V1 = "https://graph.microsoft.com/v1.0";
 const GRAPH_BETA = "https://graph.microsoft.com/beta";
@@ -11,7 +12,9 @@ function baseUrl(apiVersion: "v1.0" | "beta"): string {
 
 /**
  * Generic Microsoft Graph passthrough (sapientsai-style escape hatch).
- * Path should be relative (e.g. /me/drive/root/children) or absolute Graph URL.
+ * Path should be relative (e.g. /me/drive/root/children) or an absolute
+ * https://graph.microsoft.com URL. Any other host is rejected before the
+ * access token is read.
  */
 export async function graphRequest(options: {
   method?: GraphHttpMethod;
@@ -26,13 +29,8 @@ export async function graphRequest(options: {
 }> {
   const method = options.method ?? "GET";
   const apiVersion = options.apiVersion ?? "v1.0";
+  const url = resolveGraphUrl(options.path, baseUrl(apiVersion));
   const token = await getAccessToken();
-
-  let url = options.path;
-  if (!url.startsWith("http")) {
-    const p = url.startsWith("/") ? url : `/${url}`;
-    url = `${baseUrl(apiVersion)}${p}`;
-  }
 
   const headers = new Headers(options.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -103,7 +101,7 @@ export async function graphBatch(
       requests: requests.map((r) => ({
         id: r.id,
         method: r.method,
-        url: r.url.startsWith("/") ? r.url : `/${r.url}`,
+        url: graphBatchRequestUrl(r.url),
         headers: r.headers,
         body: r.body,
       })),

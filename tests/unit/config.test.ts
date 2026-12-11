@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getConfig, GRAPH_SCOPES } from "../../src/config.js";
+import { getConfig, getGraphScopes, GRAPH_SCOPES } from "../../src/config.js";
 
 describe("getConfig", () => {
-  const keys = ["M365_CLIENT_ID", "M365_TENANT_ID", "M365_FILES_CONFIG_DIR", "M365_AUTH_MODE"] as const;
+  const keys = [
+    "M365_CLIENT_ID",
+    "M365_TENANT_ID",
+    "M365_FILES_CONFIG_DIR",
+    "M365_AUTH_MODE",
+    "M365_EXTRA_SCOPES",
+  ] as const;
   const previous: Record<string, string | undefined> = {};
 
   afterEach(() => {
@@ -54,5 +60,23 @@ describe("getConfig", () => {
   it("exposes Graph scopes", () => {
     expect(GRAPH_SCOPES).toContain("Files.Read");
     expect(GRAPH_SCOPES).toContain("Sites.Read.All");
+    expect(GRAPH_SCOPES).not.toContain("Mail.Read");
+  });
+
+  it("appends unique M365_EXTRA_SCOPES without changing the default set", () => {
+    stash("M365_EXTRA_SCOPES");
+    process.env.M365_EXTRA_SCOPES = " Mail.Read, Chat.Read Mail.Read Files.Read ";
+    const scopes = getGraphScopes();
+    expect(scopes.slice(0, GRAPH_SCOPES.length)).toEqual([...GRAPH_SCOPES]);
+    expect(scopes).toContain("Mail.Read");
+    expect(scopes).toContain("Chat.Read");
+    expect(scopes.filter((scope) => scope === "Mail.Read")).toHaveLength(1);
+    expect(scopes.filter((scope) => scope === "Files.Read")).toHaveLength(1);
+  });
+
+  it("ignores a blank M365_EXTRA_SCOPES value", () => {
+    stash("M365_EXTRA_SCOPES");
+    process.env.M365_EXTRA_SCOPES = "   ";
+    expect(getGraphScopes()).toEqual([...GRAPH_SCOPES]);
   });
 });

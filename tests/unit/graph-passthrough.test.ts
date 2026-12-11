@@ -14,18 +14,40 @@ describe("graph passthrough + sharepoint search (mocked)", () => {
   });
 
   it("graphRequest returns JSON body", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        new Response(JSON.stringify({ displayName: "Ada" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ displayName: "Ada" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
     );
+    vi.stubGlobal("fetch", fetchMock);
     const result = await graphRequest({ path: "/me" });
     expect(result.status).toBe(200);
     expect(result.body).toEqual({ displayName: "Ada" });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://graph.microsoft.com/v1.0/me");
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer fake-token");
+  });
+
+  it("refuses to send the token to another host", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(graphRequest({ path: "https://attacker.example/steal" })).rejects.toThrow(
+      /graph\.microsoft\.com/,
+    );
+    await expect(
+      graphRequest({ path: "https://graph.microsoft.com.evil.example/me" }),
+    ).rejects.toThrow(/graph\.microsoft\.com/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("graphBatch rejects absolute request URLs", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      graphBatch([{ id: "1", method: "GET", url: "https://attacker.example/me" }]),
+    ).rejects.toThrow(/relative/i);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("graphBatch posts to /$batch", async () => {
